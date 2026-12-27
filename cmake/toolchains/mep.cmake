@@ -11,6 +11,22 @@ if(NOT VITASDKPLUS_MEP_TOOLCHAIN_ROOT)
     endif()
 endif()
 
+set(VITASDKPLUS_MEP_RUNTIME_INCLUDE_DIR "" CACHE PATH
+    "VVNZRunner firmware_core/include directory for MeP system headers")
+if(NOT VITASDKPLUS_MEP_RUNTIME_INCLUDE_DIR AND VITASDKPLUS_MEP_TOOLCHAIN_ROOT)
+    get_filename_component(_vitasdkplus_mep_toolchain_parent
+        "${VITASDKPLUS_MEP_TOOLCHAIN_ROOT}" DIRECTORY)
+    get_filename_component(_vitasdkplus_mep_firmware_root
+        "${_vitasdkplus_mep_toolchain_parent}" DIRECTORY)
+    set(_vitasdkplus_mep_runtime_include
+        "${_vitasdkplus_mep_firmware_root}/firmware_core/include")
+    if(EXISTS "${_vitasdkplus_mep_runtime_include}/stdint.h")
+        set(VITASDKPLUS_MEP_RUNTIME_INCLUDE_DIR
+            "${_vitasdkplus_mep_runtime_include}" CACHE PATH
+            "VVNZRunner firmware_core/include directory for MeP system headers" FORCE)
+    endif()
+endif()
+
 find_program(VITASDKPLUS_MEP_CC NAMES mep-elf-gcc mep-elf-gcc.exe
     HINTS "${VITASDKPLUS_MEP_TOOLCHAIN_ROOT}/bin")
 find_program(VITASDKPLUS_MEP_AR NAMES mep-elf-ar mep-elf-ar.exe

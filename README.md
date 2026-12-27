@@ -85,6 +85,9 @@ $env:Path = "$env:VITASDKPLUS_MEP_TOOLCHAIN_ROOT\bin;$env:Path"
 ```
 
 VVNZRunner documents the bundle as GCC 4.5.4 and binutils 2.27 for `mep-elf`.
+The toolchain file detects VVNZRunner's `firmware_core/include` directory for
+the target's exact-width integer types. Set `VITASDKPLUS_MEP_RUNTIME_INCLUDE_DIR`
+if that directory is elsewhere in your checkout.
 VitaSDK+ does not copy the binaries into its release artifacts.
 
 ## Build

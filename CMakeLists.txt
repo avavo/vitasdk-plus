@@ -28,7 +28,12 @@ set_target_properties(vitasdkplus_core PROPERTIES
 )
 
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(vitasdkplus_core PRIVATE -Wall -Wextra -Wpedantic)
+    if(VITASDKPLUS_PLATFORM STREQUAL "mep")
+        # VVNZRunner bundles GCC 4.5.4, which does not recognize -Wpedantic.
+        target_compile_options(vitasdkplus_core PRIVATE -Wall)
+    else()
+        target_compile_options(vitasdkplus_core PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
 endif()
 
 if(VITASDKPLUS_BUILD_EXAMPLES)
@@ -71,7 +76,15 @@ if(VITASDKPLUS_BUILD_EXAMPLES)
             VitaSDKPlus::Core pspdebug pspdisplay pspge)
         set_target_properties(vitasdkplus_allegrex_example PROPERTIES SUFFIX ".elf")
     elseif(VITASDKPLUS_PLATFORM STREQUAL "mep")
+        if(NOT VITASDKPLUS_MEP_RUNTIME_INCLUDE_DIR OR
+           NOT EXISTS "${VITASDKPLUS_MEP_RUNTIME_INCLUDE_DIR}/stdint.h")
+            message(FATAL_ERROR
+                "MeP examples require VVNZRunner's firmware_core/include directory "
+                "(set VITASDKPLUS_MEP_RUNTIME_INCLUDE_DIR).")
+        endif()
         add_library(vitasdkplus_mep_example OBJECT examples/mep/rpc_add.c)
+        target_include_directories(vitasdkplus_mep_example PRIVATE
+            "${VITASDKPLUS_MEP_RUNTIME_INCLUDE_DIR}")
         target_link_libraries(vitasdkplus_mep_example PRIVATE VitaSDKPlus::Core)
     else()
         message(FATAL_ERROR "VITASDKPLUS_BUILD_EXAMPLES requires a target toolchain and VITASDKPLUS_PLATFORM")
