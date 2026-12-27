@@ -78,12 +78,18 @@ jobs:
       - name: Build and package
         shell: pwsh
         run: |
+          choco install ninja --yes --no-progress
           $env:VITASDKPLUS_MEP_TOOLCHAIN_ROOT = (Resolve-Path "third_party/VVNZRunner/Venezia/firmware/toolchain/mep").Path
           $env:Path = "$env:VITASDKPLUS_MEP_TOOLCHAIN_ROOT\bin;$env:Path"
-          cmake -S . -B build-mep -G Ninja `
-            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mep.cmake `
-            -DVITASDKPLUS_PLATFORM=mep `
-            -DVITASDKPLUS_BUILD_EXAMPLES=ON
+          $configureArgs = @(
+            "-S", ".",
+            "-B", "build-mep",
+            "-G", "Ninja",
+            "-DCMAKE_TOOLCHAIN_FILE=$((Resolve-Path 'cmake/toolchains/mep.cmake').Path)",
+            "-DVITASDKPLUS_PLATFORM=mep",
+            "-DVITASDKPLUS_BUILD_EXAMPLES=ON"
+          )
+          & cmake @configureArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build-mep --parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
