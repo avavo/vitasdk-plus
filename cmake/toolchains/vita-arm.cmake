@@ -1,0 +1,17 @@
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR armv7-a)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+set(VITASDKPLUS_PLATFORM "vita-arm" CACHE STRING "Vita ARM target" FORCE)
+
+find_program(VITASDKPLUS_VITA_CC NAMES arm-vita-eabi-gcc HINTS "$ENV{VITASDK}/bin")
+find_program(VITASDKPLUS_VITA_AR NAMES arm-vita-eabi-ar HINTS "$ENV{VITASDK}/bin")
+find_program(VITASDKPLUS_VITA_RANLIB NAMES arm-vita-eabi-ranlib HINTS "$ENV{VITASDK}/bin")
+if(NOT VITASDKPLUS_VITA_CC OR NOT VITASDKPLUS_VITA_AR)
+    message(FATAL_ERROR "VitaSDK tools not found. Set VITASDK and add its bin directory to PATH.")
+endif()
+
+set(CMAKE_C_COMPILER "${VITASDKPLUS_VITA_CC}" CACHE FILEPATH "Vita C compiler")
+set(CMAKE_AR "${VITASDKPLUS_VITA_AR}" CACHE FILEPATH "Vita archiver")
+if(VITASDKPLUS_VITA_RANLIB)
+    set(CMAKE_RANLIB "${VITASDKPLUS_VITA_RANLIB}" CACHE FILEPATH "Vita ranlib")
+endif()

@@ -1,0 +1,89 @@
+name: Build and compile checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    name: Portable library and C++ header
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test portable library
+        run: |
+          cmake -S . -B build-host -DVITASDKPLUS_BUILD_TESTS=ON
+          cmake --build build-host --parallel
+          ctest --test-dir build-host --output-on-failure
+          c++ -std=c++11 -Iinclude -fsyntax-only tests/header_cpp.cpp
+
+  vita-arm:
+    name: VitaSDK ARM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: vitasdk/vdpm
+          ref: 3e1cef9b2cfea36dba0ce7b03f32ee6c52499e3b
+          path: third_party/vdpm
+      - uses: actions/checkout@v4
+        with:
+          repository: GrapheneCt/VVNZRunner
+          ref: 4da95913bebec0c71c619496bc8d0c956f3d0207
+          path: third_party/VVNZRunner
+      - name: Install VitaSDK in the runner workspace
+        run: |
+          VITASDK_CHANNEL=2026.08 bash third_party/vdpm/bootstrap-vitasdk.sh --install-dir "$RUNNER_TEMP/vitasdk"
+          echo "VITASDK=$RUNNER_TEMP/vitasdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/vitasdk/bin" >> "$GITHUB_PATH"
+      - name: Cross-compile ARM library and samples
+        run: |
+          cmake -S . -B build-vita \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/vita-arm.cmake \
+            -DVITASDKPLUS_PLATFORM=vita-arm \
+            -DVITASDKPLUS_BUILD_EXAMPLES=ON \
+            -DVITASDKPLUS_VVNZRUNNER_ROOT="$GITHUB_WORKSPACE/third_party/VVNZRunner"
+          cmake --build build-vita --parallel
+
+  allegrex:
+    name: PSPSDK Allegrex
+    runs-on: ubuntu-latest
+    container: pspdev/pspdev:v20261203
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cross-compile Allegrex library and sample
+        run: |
+          export PSPDEV="${PSPDEV:-/usr/local/pspdev}"
+          export PATH="$PSPDEV/bin:$PATH"
+          cmake -S . -B build-allegrex \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/allegrex.cmake \
+            -DVITASDKPLUS_PLATFORM=allegrex \
+            -DVITASDKPLUS_BUILD_EXAMPLES=ON
+          cmake --build build-allegrex --parallel
+
+  mep:
+    name: VVNZRunner MeP
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: GrapheneCt/VVNZRunner
+          ref: 4da95913bebec0c71c619496bc8d0c956f3d0207
+          path: third_party/VVNZRunner
+      - name: Cross-compile MeP library and RPC handler
+        shell: pwsh
+        run: |
+          $env:VITASDKPLUS_MEP_TOOLCHAIN_ROOT = (Resolve-Path "third_party/VVNZRunner/Venezia/firmware/toolchain/mep").Path
+          $env:Path = "$env:VITASDKPLUS_MEP_TOOLCHAIN_ROOT\bin;$env:Path"
+          cmake -S . -B build-mep -G Ninja `
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mep.cmake `
+            -DVITASDKPLUS_PLATFORM=mep `
+            -DVITASDKPLUS_BUILD_EXAMPLES=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-mep --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

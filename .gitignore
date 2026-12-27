@@ -1,0 +1,10 @@
+/build*/
+/dist/
+/.tools/
+*.elf
+*.a
+*.o
+*.PBP
+*.sfo
+*.zip
+*.tar.gz

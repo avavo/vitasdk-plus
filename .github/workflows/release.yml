@@ -1,0 +1,112 @@
+name: Build release artifacts
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  vita-arm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: vitasdk/vdpm
+          ref: 3e1cef9b2cfea36dba0ce7b03f32ee6c52499e3b
+          path: third_party/vdpm
+      - uses: actions/checkout@v4
+        with:
+          repository: GrapheneCt/VVNZRunner
+          ref: 4da95913bebec0c71c619496bc8d0c956f3d0207
+          path: third_party/VVNZRunner
+      - name: Install VitaSDK in the runner workspace
+        run: |
+          VITASDK_CHANNEL=2026.08 bash third_party/vdpm/bootstrap-vitasdk.sh --install-dir "$RUNNER_TEMP/vitasdk"
+          echo "VITASDK=$RUNNER_TEMP/vitasdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/vitasdk/bin" >> "$GITHUB_PATH"
+      - name: Build and install
+        run: |
+          cmake -S . -B build-vita \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/vita-arm.cmake \
+            -DVITASDKPLUS_PLATFORM=vita-arm \
+            -DVITASDKPLUS_BUILD_EXAMPLES=ON \
+            -DVITASDKPLUS_VVNZRUNNER_ROOT="$GITHUB_WORKSPACE/third_party/VVNZRunner"
+          cmake --build build-vita --parallel
+          cmake --install build-vita --prefix dist
+          tar -czf vitasdkplus-vita-arm.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-vita-arm
+          path: vitasdkplus-vita-arm.tar.gz
+
+  allegrex:
+    runs-on: ubuntu-latest
+    container: pspdev/pspdev:v20261203
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and install
+        run: |
+          export PSPDEV="${PSPDEV:-/usr/local/pspdev}"
+          export PATH="$PSPDEV/bin:$PATH"
+          cmake -S . -B build-allegrex \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/allegrex.cmake \
+            -DVITASDKPLUS_PLATFORM=allegrex \
+            -DVITASDKPLUS_BUILD_EXAMPLES=ON
+          cmake --build build-allegrex --parallel
+          cmake --install build-allegrex --prefix dist
+          mkdir -p dist/bin
+          cp build-allegrex/vitasdkplus_allegrex_example.elf dist/bin/
+          tar -czf vitasdkplus-allegrex.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-allegrex
+          path: vitasdkplus-allegrex.tar.gz
+
+  mep:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: GrapheneCt/VVNZRunner
+          ref: 4da95913bebec0c71c619496bc8d0c956f3d0207
+          path: third_party/VVNZRunner
+      - name: Build and package
+        shell: pwsh
+        run: |
+          $env:VITASDKPLUS_MEP_TOOLCHAIN_ROOT = (Resolve-Path "third_party/VVNZRunner/Venezia/firmware/toolchain/mep").Path
+          $env:Path = "$env:VITASDKPLUS_MEP_TOOLCHAIN_ROOT\bin;$env:Path"
+          cmake -S . -B build-mep -G Ninja `
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mep.cmake `
+            -DVITASDKPLUS_PLATFORM=mep `
+            -DVITASDKPLUS_BUILD_EXAMPLES=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-mep --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --install build-mep --prefix dist
+          Compress-Archive -Path dist\* -DestinationPath vitasdkplus-mep.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-mep
+          path: vitasdkplus-mep.zip
+
+  publish:
+    needs: [vita-arm, allegrex, mep]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: "VitaSDK+ ${{ github.ref_name }}"
+          generate_release_notes: true
+          files: release-assets/*

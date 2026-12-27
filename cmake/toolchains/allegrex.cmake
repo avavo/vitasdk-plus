@@ -1,0 +1,17 @@
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR mipsallegrex)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+set(VITASDKPLUS_PLATFORM "allegrex" CACHE STRING "Allegrex target" FORCE)
+
+find_program(VITASDKPLUS_PSP_CC NAMES psp-gcc HINTS "$ENV{PSPDEV}/bin")
+find_program(VITASDKPLUS_PSP_AR NAMES psp-ar HINTS "$ENV{PSPDEV}/bin")
+find_program(VITASDKPLUS_PSP_RANLIB NAMES psp-ranlib HINTS "$ENV{PSPDEV}/bin")
+if(NOT VITASDKPLUS_PSP_CC OR NOT VITASDKPLUS_PSP_AR)
+    message(FATAL_ERROR "PSPDEV tools not found. Set PSPDEV and add its bin directory to PATH.")
+endif()
+
+set(CMAKE_C_COMPILER "${VITASDKPLUS_PSP_CC}" CACHE FILEPATH "Allegrex C compiler")
+set(CMAKE_AR "${VITASDKPLUS_PSP_AR}" CACHE FILEPATH "Allegrex archiver")
+if(VITASDKPLUS_PSP_RANLIB)
+    set(CMAKE_RANLIB "${VITASDKPLUS_PSP_RANLIB}" CACHE FILEPATH "Allegrex ranlib")
+endif()
